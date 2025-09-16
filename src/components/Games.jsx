@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Play, Trophy, Zap, ArrowLeft, RotateCcw, Coins, Star, Target } from 'lucide-react'
 
+
+
 const Games = ({ user }) => {
   const [activeGame, setActiveGame] = useState(null)
   const [gameState, setGameState] = useState({})
@@ -39,30 +41,66 @@ const Games = ({ user }) => {
   ]
 
   const startGame = (game) => {
-    setActiveGame(game)
-    if (game.type === 'coinflip') {
-      setGameState({ 
-        balance: 50, 
-        bet: 10, 
-        isFlipping: false, 
-        result: null,
-        streak: 0
-      })
-    } else if (game.type === 'runner') {
-      setGameState({ 
-        score: 0, 
-        isRunning: false, 
-        obstacles: [],
-        playerY: 50,
-        gameSpeed: 1
-      })
-    } else if (game.type === 'puzzle') {
-      setGameState({
-        grid: generatePuzzleGrid(),
-        score: 0,
-        moves: 0,
-        timeLeft: 60
-      })
+    if (typeof Show_9443909 !== 'undefined') {
+      Show_9443909().then(() => {
+        // Ad watched, now start the game
+        setActiveGame(game)
+        if (game.type === 'coinflip') {
+          setGameState({ 
+            balance: 50, 
+            bet: 10, 
+            isFlipping: false, 
+            result: null,
+            streak: 0
+          })
+        } else if (game.type === 'runner') {
+          setGameState({ 
+            score: 0, 
+            isRunning: false, 
+            obstacles: [],
+            playerY: 50,
+            gameSpeed: 1
+          })
+        } else if (game.type === 'puzzle') {
+          setGameState({
+            grid: generatePuzzleGrid(),
+            score: 0,
+            moves: 0,
+            timeLeft: 60
+          })
+        }
+      }).catch(e => {
+        console.error("Rewarded interstitial ad failed to show or was closed early:", e);
+        // Optionally, inform the user or prevent game start
+        alert("Ad could not be loaded. Please try again.");
+      });
+    } else {
+      // SDK not loaded, proceed without ad
+      setActiveGame(game)
+      if (game.type === 'coinflip') {
+        setGameState({ 
+          balance: 50, 
+          bet: 10, 
+          isFlipping: false, 
+          result: null,
+          streak: 0
+        })
+      } else if (game.type === 'runner') {
+        setGameState({ 
+          score: 0, 
+          isRunning: false, 
+          obstacles: [],
+          playerY: 50,
+          gameSpeed: 1
+        })
+      } else if (game.type === 'puzzle') {
+        setGameState({
+          grid: generatePuzzleGrid(),
+          score: 0,
+          moves: 0,
+          timeLeft: 60
+        })
+      }
     }
   }
 
@@ -202,8 +240,24 @@ const Games = ({ user }) => {
   }
 
   const closeGame = () => {
-    setActiveGame(null)
-    setGameState({})
+    if (typeof Show_9443909 !== 'undefined') {
+      Show_9443909('pop').then(() => {
+        // user watch ad till the end or close it in interstitial format
+        // your code to reward user for rewarded format
+        alert('You have seen an ad!');
+        setActiveGame(null)
+        setGameState({})
+      }).catch(e => {
+        // user get error during playing ad
+        // do nothing or whatever you want
+        console.error("Rewarded popup ad failed to show:", e);
+        setActiveGame(null)
+        setGameState({})
+      })
+    } else {
+      setActiveGame(null)
+      setGameState({})
+    }
   }
 
   if (activeGame) {
@@ -464,35 +518,29 @@ const Games = ({ user }) => {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
-              className="relative bg-black/20 backdrop-blur-xl rounded-2xl border border-cyan-500/30 p-6 overflow-hidden"
+              className="relative bg-black/20 backdrop-blur-xl rounded-2xl border border-cyan-500/30 p-6 overflow-hidden group"
             >
-              <div className={`absolute inset-0 bg-gradient-to-r ${game.color} opacity-10 rounded-2xl`} />
+              <div className={`absolute inset-0 bg-gradient-to-r ${game.color} opacity-10 group-hover:opacity-20 transition-opacity duration-300 rounded-2xl`} />
               
               <div className="relative z-10 flex items-center justify-between">
                 <div className="flex items-center">
-                  <motion.div 
-                    className={`bg-gradient-to-r ${game.color} p-3 rounded-xl mr-4`}
-                    whileHover={{ rotate: 360 }}
-                    transition={{ duration: 0.5 }}
-                  >
+                  <div className={`bg-gradient-to-r ${game.color} p-3 rounded-xl mr-4 group-hover:scale-110 transition-transform`}>
                     <Icon className="text-white" size={24} />
-                  </motion.div>
+                  </div>
                   <div>
-                    <h3 className="text-xl font-semibold text-white">{game.name}</h3>
+                    <h3 className="text-white font-semibold text-lg">{game.name}</h3>
                     <p className="text-gray-400 text-sm">{game.description}</p>
-                    <p className="text-cyan-400 text-sm font-medium mt-1">Reward: {game.reward}</p>
+                    <p className="text-cyan-400 text-xs mt-1">Reward: {game.reward}</p>
                   </div>
                 </div>
                 
                 <motion.button
-                  whileHover={{ scale: 1.1 }}
-                  whileTap={{ scale: 0.9 }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => startGame(game)}
-                  className="bg-gradient-to-r from-cyan-500 to-purple-500 text-white px-6 py-2 rounded-xl font-medium border border-cyan-500/50"
-                  style={{
-                    boxShadow: '0 0 20px rgba(6, 182, 212, 0.3)'
-                  }}
+                  className="bg-gradient-to-r from-green-500 to-emerald-500 text-white px-6 py-3 rounded-xl font-medium flex items-center"
                 >
+                  <Play className="mr-2" size={16} />
                   Play Now
                 </motion.button>
               </div>
@@ -500,20 +548,9 @@ const Games = ({ user }) => {
           )
         })}
       </div>
-
-      {/* Coming Soon */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.5 }}
-        className="text-center py-8"
-      >
-        <Star className="text-yellow-400 mx-auto mb-2" size={32} />
-        <p className="text-gray-400">More exciting games coming soon!</p>
-        <p className="text-gray-500 text-sm mt-1">Stay tuned for updates</p>
-      </motion.div>
     </div>
   )
 }
 
 export default Games
+

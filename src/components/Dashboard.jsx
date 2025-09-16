@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Coins, TrendingUp, Users, Play, Video, MousePointer, Gift, Zap, Trophy, Star } from 'lucide-react'
 
+
+
 const Dashboard = ({ user }) => {
   const [currentTime, setCurrentTime] = useState(new Date())
   const [dailyStreak, setDailyStreak] = useState(3)
@@ -14,6 +16,22 @@ const Dashboard = ({ user }) => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000)
     return () => clearInterval(timer)
   }, [])
+
+  useEffect(() => {
+    // In-App Interstitial Ad
+    if (typeof Show_9443909 !== 'undefined') {
+      Show_9443909({
+        Type: 'inApp',
+        inAppSettings: {
+          frequency: 2,
+          capping: 0.1,
+          interval: 30,
+          timeout: 5,
+          everyPage: false
+        }
+      });
+    }
+  }, []);
 
   const stats = [
     { label: 'Total Earned', value: user?.totalEarned || 0, icon: TrendingUp, color: 'from-green-400 to-emerald-500' },

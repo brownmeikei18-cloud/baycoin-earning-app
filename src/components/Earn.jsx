@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Play, MousePointer, Users, Gift, Clock, CheckCircle, Copy, Share2, Coins } from 'lucide-react'
 
+
+
 const Earn = ({ user }) => {
   const [activeEarning, setActiveEarning] = useState(null)
   const [earnedCoins, setEarnedCoins] = useState(0)
@@ -62,12 +64,27 @@ const Earn = ({ user }) => {
   ]
 
   const handleEarnAction = (method) => {
-    setActiveEarning(method)
-    
-    if (method.type === 'video') {
-      startVideoWatch()
-    } else if (method.type === 'ptc') {
-      // Show PTC tasks
+    if (method.type === 'video' || method.type === 'ptc') {
+      if (typeof Show_9443909 !== 'undefined') {
+        Show_9443909().then(() => {
+          // Ad watched, now proceed with earning action
+          setActiveEarning(method)
+          if (method.type === 'video') {
+            startVideoWatch()
+          } else if (method.type === 'ptc') {
+            // For PTC, we'll just show the tasks list for now, actual task start will trigger another ad if needed
+          }
+        }).catch(e => {
+          console.error("Rewarded interstitial ad failed to show or was closed early:", e);
+          alert("Ad could not be loaded. Please try again.");
+        });
+      } else {
+        // SDK not loaded, proceed without ad
+        setActiveEarning(method)
+        if (method.type === 'video') {
+          startVideoWatch()
+        }
+      }
     } else if (method.type === 'bonus') {
       claimDailyBonus()
     }
@@ -91,11 +108,30 @@ const Earn = ({ user }) => {
     const reward = Math.floor(Math.random() * 40) + 10 // 10-50 coins
     setEarnedCoins(reward)
     setShowReward(true)
-    setTimeout(() => {
-      setShowReward(false)
-      setActiveEarning(null)
-      setVideoProgress(0)
-    }, 3000)
+    
+    if (typeof Show_9443909 !== 'undefined') {
+      Show_9443909('pop').then(() => {
+        alert('You have seen an ad and earned Baycoins!');
+        setTimeout(() => {
+          setShowReward(false)
+          setActiveEarning(null)
+          setVideoProgress(0)
+        }, 3000)
+      }).catch(e => {
+        console.error("Rewarded popup ad failed to show:", e);
+        setTimeout(() => {
+          setShowReward(false)
+          setActiveEarning(null)
+          setVideoProgress(0)
+        }, 3000)
+      })
+    } else {
+      setTimeout(() => {
+        setShowReward(false)
+        setActiveEarning(null)
+        setVideoProgress(0)
+      }, 3000)
+    }
   }
 
   const startPTCTask = (task) => {
@@ -117,9 +153,24 @@ const Earn = ({ user }) => {
   const completePTCTask = (task) => {
     setEarnedCoins(task.reward)
     setShowReward(true)
-    setTimeout(() => {
-      setShowReward(false)
-    }, 2000)
+    
+    if (typeof Show_9443909 !== 'undefined') {
+      Show_9443909('pop').then(() => {
+        alert('You have seen an ad and earned Baycoins!');
+        setTimeout(() => {
+          setShowReward(false)
+        }, 2000)
+      }).catch(e => {
+        console.error("Rewarded popup ad failed to show:", e);
+        setTimeout(() => {
+          setShowReward(false)
+        }, 2000)
+      })
+    } else {
+      setTimeout(() => {
+        setShowReward(false)
+      }, 2000)
+    }
   }
 
   const claimDailyBonus = () => {
