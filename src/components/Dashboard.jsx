@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Coins, TrendingUp, Users, Play, Video, MousePointer, Gift, Zap, Trophy, Star } from 'lucide-react'
-
-
+import { useAuth } from '../contexts/AuthContext'
 
 const Dashboard = ({ user }) => {
   const [currentTime, setCurrentTime] = useState(new Date())
-  const [dailyStreak, setDailyStreak] = useState(3)
   const [notifications, setNotifications] = useState([
     { id: 1, text: "New video available! Earn 25 Baycoins", type: "video" },
     { id: 2, text: "Daily bonus ready to claim!", type: "bonus" }
   ])
+  
+  const { userData, trackActivity } = useAuth()
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000)
@@ -18,6 +18,11 @@ const Dashboard = ({ user }) => {
   }, [])
 
   useEffect(() => {
+    // Track dashboard view
+    trackActivity('dashboard_view', {
+      timestamp: new Date().toISOString()
+    })
+
     // In-App Interstitial Ad
     if (typeof Show_9443909 !== 'undefined') {
       Show_9443909({
@@ -31,13 +36,13 @@ const Dashboard = ({ user }) => {
         }
       });
     }
-  }, []);
+  }, [trackActivity]);
 
   const stats = [
-    { label: 'Total Earned', value: user?.totalEarned || 0, icon: TrendingUp, color: 'from-green-400 to-emerald-500' },
-    { label: 'Referrals', value: user?.referrals || 0, icon: Users, color: 'from-blue-400 to-cyan-500' },
-    { label: 'Daily Streak', value: dailyStreak, icon: Star, color: 'from-yellow-400 to-orange-500' },
-    { label: 'Level', value: Math.floor((user?.totalEarned || 0) / 100) + 1, icon: Trophy, color: 'from-purple-400 to-pink-500' }
+    { label: 'Total Earned', value: userData?.totalEarned || 0, icon: TrendingUp, color: 'from-green-400 to-emerald-500' },
+    { label: 'Referrals', value: userData?.referrals || 0, icon: Users, color: 'from-blue-400 to-cyan-500' },
+    { label: 'Daily Streak', value: userData?.dailyStreak || 0, icon: Star, color: 'from-yellow-400 to-orange-500' },
+    { label: 'Level', value: userData?.level || 1, icon: Trophy, color: 'from-purple-400 to-pink-500' }
   ]
 
   const quickActions = [
@@ -163,7 +168,7 @@ const Dashboard = ({ user }) => {
               animate={{ scale: [1, 1.05, 1] }}
               transition={{ duration: 2, repeat: Infinity }}
             >
-              {user?.balance || 0}
+              {userData?.balance || 0}
             </motion.span>
           </motion.div>
           <p className="text-gray-400 text-lg">Your Baycoin Balance</p>
@@ -171,14 +176,14 @@ const Dashboard = ({ user }) => {
           {/* Progress bar to next level */}
           <div className="mt-4">
             <div className="flex justify-between text-sm text-gray-400 mb-2">
-              <span>Level {Math.floor((user?.totalEarned || 0) / 100) + 1}</span>
-              <span>{((user?.totalEarned || 0) % 100)}/100 to next level</span>
+              <span>Level {userData?.level || 1}</span>
+              <span>{(userData?.xp || 0) % 100}/100 XP to next level</span>
             </div>
             <div className="w-full bg-gray-700 rounded-full h-2">
               <motion.div 
                 className="bg-gradient-to-r from-cyan-400 to-purple-500 h-2 rounded-full"
                 initial={{ width: 0 }}
-                animate={{ width: `${((user?.totalEarned || 0) % 100)}%` }}
+                animate={{ width: `${((userData?.xp || 0) % 100)}%` }}
                 transition={{ duration: 1, delay: 0.5 }}
               />
             </div>

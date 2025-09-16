@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Play, MousePointer, Users, Gift, Clock, CheckCircle, Copy, Share2, Coins } from 'lucide-react'
-
-
+import { useAuth } from '../contexts/AuthContext'
 
 const Earn = ({ user }) => {
   const [activeEarning, setActiveEarning] = useState(null)
@@ -10,8 +9,10 @@ const Earn = ({ user }) => {
   const [showReward, setShowReward] = useState(false)
   const [videoProgress, setVideoProgress] = useState(0)
   const [taskProgress, setTaskProgress] = useState({})
-  const [referralLink, setReferralLink] = useState(`https://baycoin.app/ref/${user?.id || '123456'}`)
   const [copied, setCopied] = useState(false)
+  
+  const { userData, updateBalance, trackActivity } = useAuth()
+  const [referralLink, setReferralLink] = useState(`https://baycoin.app/ref/${userData?.referralCode || '123456'}`)
 
   const earnMethods = [
     {
@@ -104,10 +105,23 @@ const Earn = ({ user }) => {
     }, 100)
   }
 
-  const completeVideoWatch = () => {
+  const completeVideoWatch = async () => {
     const reward = Math.floor(Math.random() * 40) + 10 // 10-50 coins
     setEarnedCoins(reward)
     setShowReward(true)
+    
+    try {
+      // Update balance in Firebase
+      await updateBalance(reward, 'earn', 'video_watch')
+      
+      // Track activity
+      trackActivity('video_completed', {
+        reward: reward,
+        timestamp: new Date().toISOString()
+      })
+    } catch (error) {
+      console.error('Error updating balance:', error)
+    }
     
     if (typeof Show_9443909 !== 'undefined') {
       Show_9443909('pop').then(() => {
@@ -150,9 +164,24 @@ const Earn = ({ user }) => {
     }, 1000)
   }
 
-  const completePTCTask = (task) => {
+  const completePTCTask = async (task) => {
     setEarnedCoins(task.reward)
     setShowReward(true)
+    
+    try {
+      // Update balance in Firebase
+      await updateBalance(task.reward, 'earn', 'ptc_task')
+      
+      // Track activity
+      trackActivity('ptc_task_completed', {
+        taskId: task.id,
+        taskTitle: task.title,
+        reward: task.reward,
+        timestamp: new Date().toISOString()
+      })
+    } catch (error) {
+      console.error('Error updating balance:', error)
+    }
     
     if (typeof Show_9443909 !== 'undefined') {
       Show_9443909('pop').then(() => {
@@ -173,10 +202,24 @@ const Earn = ({ user }) => {
     }
   }
 
-  const claimDailyBonus = () => {
+  const claimDailyBonus = async () => {
     const reward = Math.floor(Math.random() * 150) + 50 // 50-200 coins
     setEarnedCoins(reward)
     setShowReward(true)
+    
+    try {
+      // Update balance in Firebase
+      await updateBalance(reward, 'earn', 'daily_bonus')
+      
+      // Track activity
+      trackActivity('daily_bonus_claimed', {
+        reward: reward,
+        timestamp: new Date().toISOString()
+      })
+    } catch (error) {
+      console.error('Error updating balance:', error)
+    }
+    
     setTimeout(() => {
       setShowReward(false)
       setActiveEarning(null)
@@ -385,7 +428,7 @@ const Earn = ({ user }) => {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="text-center">
-              <p className="text-2xl font-bold text-purple-400">{user?.referrals || 0}</p>
+              <p className="text-2xl font-bold text-purple-400">{userData?.referrals || 0}</p>
               <p className="text-gray-400 text-sm">Total Referrals</p>
             </div>
             <div className="text-center">

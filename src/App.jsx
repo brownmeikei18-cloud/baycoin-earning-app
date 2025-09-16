@@ -12,44 +12,36 @@ import Earn from './components/Earn'
 import Profile from './components/Profile'
 import BottomNavigation from './components/BottomNavigation'
 
-function App() {
+// Firebase
+import { AuthProvider, useAuth } from './contexts/AuthContext'
+
+function AppContent() {
   const [isLoading, setIsLoading] = useState(true)
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [user, setUser] = useState(null)
+  const { currentUser, userData, logout } = useAuth()
 
   useEffect(() => {
     // Simulate app initialization
     const timer = setTimeout(() => {
       setIsLoading(false)
-      // Check if user is already logged in (from localStorage)
-      const savedUser = localStorage.getItem('user')
-      if (savedUser) {
-        setUser(JSON.parse(savedUser))
-        setIsAuthenticated(true)
-      }
     }, 3000) // 3 second splash screen
 
     return () => clearTimeout(timer)
   }, [])
 
-  const handleLogin = (userData) => {
-    setUser(userData)
-    setIsAuthenticated(true)
-    localStorage.setItem('user', JSON.stringify(userData))
-  }
-
-  const handleLogout = () => {
-    setUser(null)
-    setIsAuthenticated(false)
-    localStorage.removeItem('user')
+  const handleLogout = async () => {
+    try {
+      await logout()
+    } catch (error) {
+      console.error('Logout error:', error)
+    }
   }
 
   if (isLoading) {
     return <SplashScreen />
   }
 
-  if (!isAuthenticated) {
-    return <LoginRegister onLogin={handleLogin} />
+  if (!currentUser) {
+    return <LoginRegister />
   }
 
   return (
@@ -70,7 +62,7 @@ function App() {
                       exit={{ opacity: 0, y: -20 }}
                       transition={{ duration: 0.3 }}
                     >
-                      <Dashboard user={user} />
+                      <Dashboard user={userData} />
                     </motion.div>
                   } 
                 />
@@ -83,7 +75,7 @@ function App() {
                       exit={{ opacity: 0, y: -20 }}
                       transition={{ duration: 0.3 }}
                     >
-                      <Games user={user} />
+                      <Games user={userData} />
                     </motion.div>
                   } 
                 />
@@ -96,7 +88,7 @@ function App() {
                       exit={{ opacity: 0, y: -20 }}
                       transition={{ duration: 0.3 }}
                     >
-                      <Earn user={user} />
+                      <Earn user={userData} />
                     </motion.div>
                   } 
                 />
@@ -109,7 +101,7 @@ function App() {
                       exit={{ opacity: 0, y: -20 }}
                       transition={{ duration: 0.3 }}
                     >
-                      <Profile user={user} onLogout={handleLogout} />
+                      <Profile user={userData} onLogout={handleLogout} />
                     </motion.div>
                   } 
                 />
@@ -122,6 +114,14 @@ function App() {
         </div>
       </Router>
     </div>
+  )
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   )
 }
 

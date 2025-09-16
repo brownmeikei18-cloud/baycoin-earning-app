@@ -1,22 +1,55 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { User, Wallet, Users, Settings, LogOut, History, TrendingUp, Download, Eye, EyeOff, Copy, CheckCircle, Calendar, Filter } from 'lucide-react'
+import { collection, query, where, orderBy, onSnapshot } from 'firebase/firestore'
+import { useAuth } from '../contexts/AuthContext'
+import { db } from '../firebase'
 import RedemptionSystem from './RedemptionSystem'
 
 const Profile = ({ user, onLogout }) => {
   const [activeTab, setActiveTab] = useState('profile')
   const [showBalance, setShowBalance] = useState(true)
   const [showRedemption, setShowRedemption] = useState(false)
-  const [transactions, setTransactions] = useState([
-    { id: 1, type: 'earn', method: 'Video Watch', amount: 25, date: '2025-09-16T10:30:00Z', status: 'completed' },
-    { id: 2, type: 'earn', method: 'PTC Task', amount: 15, date: '2025-09-16T09:15:00Z', status: 'completed' },
-    { id: 3, type: 'earn', method: 'Game Reward', amount: 40, date: '2025-09-15T18:45:00Z', status: 'completed' },
-    { id: 4, type: 'earn', method: 'Daily Bonus', amount: 100, date: '2025-09-15T08:00:00Z', status: 'completed' },
-    { id: 5, type: 'redeem', method: 'PayPal', amount: -50, date: '2025-09-14T14:20:00Z', status: 'pending' },
-    { id: 6, type: 'earn', method: 'Referral', amount: 20, date: '2025-09-14T12:10:00Z', status: 'completed' },
-  ])
+  const [transactions, setTransactions] = useState([])
   const [filterType, setFilterType] = useState('all')
   const [copied, setCopied] = useState(false)
+  const [loading, setLoading] = useState(true)
+  
+  const { currentUser, userData, trackActivity } = useAuth()
+
+  // Fetch transactions from Firebase in real-time
+  useEffect(() => {
+    if (!currentUser) return
+
+    const transactionsQuery = query(
+      collection(db, 'transactions'),
+      where('userId', '==', currentUser.uid),
+      orderBy('timestamp', 'desc')
+    )
+
+    const unsubscribe = onSnapshot(transactionsQuery, (snapshot) => {
+      const transactionData = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+        date: doc.data().timestamp?.toDate?.()?.toISOString() || new Date().toISOString()
+      }))
+      setTransactions(transactionData)
+      setLoading(false)
+    }, (error) => {
+      console.error('Error fetching transactions:', error)
+      setLoading(false)
+    })
+
+    return () => unsubscribe()
+  }, [currentUser])
+
+  // Track profile view
+  useEffect(() => {
+    trackActivity('profile_view', {
+      activeTab: activeTab,
+      timestamp: new Date().toISOString()
+    })
+  }, [activeTab, trackActivity])
 
   const tabs = [
     { id: 'profile', label: 'Profile', icon: User },
@@ -38,9 +71,16 @@ const Profile = ({ user, onLogout }) => {
     .reduce((sum, tx) => sum + tx.amount, 0))
 
   const copyReferralLink = () => {
-    const link = `https://baycoin.app/ref/${user?.id || '123456'}`
+    const link = `https://baycoin.app/ref/${userData?.referralCode || '123456'}`
     navigator.clipboard.writeText(link)
     setCopied(true)
+    
+    // Track activity
+    trackActivity('referral_link_copied', {
+      referralCode: userData?.referralCode,
+      timestamp: new Date().toISOString()
+    })
+    
     setTimeout(() => setCopied(false), 2000)
   }
 
@@ -98,13 +138,16 @@ const Profile = ({ user, onLogout }) => {
                 whileHover={{ scale: 1.1 }}
               >
                 <User className="text-white" size={32} />
-                <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/20 to-purple-500/20 animate-pulse" />
+                <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/20 to-purple-500/20 animate-pulse rounded-full" />
               </motion.div>
-              <h2 className="text-2xl font-bold text-white">{user?.username}</h2>
-              <p className="text-gray-400">{user?.email}</p>
-              <div className="flex items-center justify-center mt-2 text-sm text-gray-500">
-                <Calendar size={16} className="mr-1" />
-                Member since {new Date(user?.joinDate).toLocaleDateString()}
+              
+              <div className="text-center">
+                <h2 className="text-2xl font-bold text-white">{userData?.username || currentUser?.displayName || 'User'}</h2>
+                <p className="text-gray-400">{userData?.email || currentUser?.email || 'user@example.com'}</p>
+                <div className="flex items-center justify-center mt-2 text-sm text-gray-500">
+                  <Calendar size={16} className="mr-1" />
+                  Member since {new Date(userData?.createdAt?.toDate?.() || new Date()).toLocaleDateString()}
+                </div>
               </div>
             </div>
             
@@ -128,7 +171,7 @@ const Profile = ({ user, onLogout }) => {
                 <div className="flex items-center justify-center mb-2">
                   <Users className="text-purple-400 mr-2" size={20} />
                 </div>
-                <p className="text-2xl font-bold text-purple-400">{user?.referrals || 0}</p>
+                <p className="text-2xl font-bold text-purple-400">{userData?.referrals || 0}</p>
                 <p className="text-gray-400 text-sm">Referrals</p>
               </motion.div>
             </div>
@@ -137,14 +180,14 @@ const Profile = ({ user, onLogout }) => {
             <div className="bg-black/20 backdrop-blur-xl rounded-2xl border border-cyan-500/30 p-6">
               <h3 className="text-lg font-semibold text-white mb-4">Level Progress</h3>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-cyan-400 font-medium">Level {Math.floor(totalEarned / 100) + 1}</span>
-                <span className="text-gray-400 text-sm">{totalEarned % 100}/100 XP</span>
+                <span className="text-cyan-400 font-medium">Level {userData?.level || 1}</span>
+                <span className="text-gray-400 text-sm">{(userData?.xp || 0) % 100}/100 XP</span>
               </div>
               <div className="w-full bg-gray-700 rounded-full h-3">
                 <motion.div 
                   className="bg-gradient-to-r from-cyan-400 to-purple-500 h-3 rounded-full"
                   initial={{ width: 0 }}
-                  animate={{ width: `${(totalEarned % 100)}%` }}
+                  animate={{ width: `${((userData?.xp || 0) % 100)}%` }}
                   transition={{ duration: 1 }}
                 />
               </div>
@@ -204,7 +247,7 @@ const Profile = ({ user, onLogout }) => {
                   className="text-4xl font-bold text-cyan-400 mb-2"
                   animate={{ scale: showBalance ? 1 : 0.8 }}
                 >
-                  {showBalance ? (user?.balance || 0) : '****'}
+                  {showBalance ? (userData?.balance || 0) : '****'}
                 </motion.p>
                 <p className="text-gray-400">Baycoins</p>
               </div>

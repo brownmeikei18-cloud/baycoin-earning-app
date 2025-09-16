@@ -1,14 +1,15 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Play, Trophy, Zap, ArrowLeft, RotateCcw, Coins, Star, Target } from 'lucide-react'
-
-
+import { useAuth } from '../contexts/AuthContext'
 
 const Games = ({ user }) => {
   const [activeGame, setActiveGame] = useState(null)
   const [gameState, setGameState] = useState({})
   const [earnedCoins, setEarnedCoins] = useState(0)
   const [showReward, setShowReward] = useState(false)
+  
+  const { userData, updateBalance, updateGameStats, trackActivity } = useAuth()
 
   const games = [
     {
@@ -117,12 +118,12 @@ const Games = ({ user }) => {
     return grid
   }
 
-  const flipCoin = (choice) => {
+  const flipCoin = async (choice) => {
     if (gameState.isFlipping) return
     
     setGameState(prev => ({ ...prev, isFlipping: true }))
     
-    setTimeout(() => {
+    setTimeout(async () => {
       const result = Math.random() > 0.5 ? 'heads' : 'tails'
       const won = result === choice
       const reward = won ? gameState.bet * 2 : 0
@@ -137,10 +138,35 @@ const Games = ({ user }) => {
         streak: newStreak
       }))
       
-      if (won) {
-        setEarnedCoins(reward)
-        setShowReward(true)
-        setTimeout(() => setShowReward(false), 2000)
+      try {
+        // Update game stats in Firebase
+        const currentStats = userData?.gameStats || {}
+        const updatedStats = {
+          coinFlipWins: won ? (currentStats.coinFlipWins || 0) + 1 : currentStats.coinFlipWins || 0,
+          coinFlipLosses: !won ? (currentStats.coinFlipLosses || 0) + 1 : currentStats.coinFlipLosses || 0
+        }
+        
+        await updateGameStats('coinflip', updatedStats)
+        
+        // Track activity
+        trackActivity('game_coinflip_played', {
+          choice: choice,
+          result: result,
+          won: won,
+          bet: gameState.bet,
+          reward: reward,
+          timestamp: new Date().toISOString()
+        })
+        
+        if (won) {
+          // Update balance in Firebase
+          await updateBalance(reward, 'earn', 'game_coinflip')
+          setEarnedCoins(reward)
+          setShowReward(true)
+          setTimeout(() => setShowReward(false), 2000)
+        }
+      } catch (error) {
+        console.error('Error updating game stats:', error)
       }
     }, 2000)
   }
@@ -148,7 +174,7 @@ const Games = ({ user }) => {
   const startRunner = () => {
     setGameState(prev => ({ ...prev, isRunning: true, score: 0 }))
     
-    const gameInterval = setInterval(() => {
+    const gameInterval = setInterval(async () => {
       setGameState(prev => {
         if (!prev.isRunning) {
           clearInterval(gameInterval)
@@ -159,6 +185,9 @@ const Games = ({ user }) => {
         const reward = Math.floor(newScore / 100) * 5 // 5 coins per 100 points
         
         if (newScore % 100 === 0 && reward > 0) {
+          // Update balance in Firebase
+          updateBalance(reward, 'earn', 'game_runner').catch(console.error)
+          
           setEarnedCoins(reward)
           setShowReward(true)
           setTimeout(() => setShowReward(false), 1500)
@@ -168,9 +197,28 @@ const Games = ({ user }) => {
       })
     }, 100)
     
-    // Auto-stop after 30 seconds
-    setTimeout(() => {
-      setGameState(prev => ({ ...prev, isRunning: false }))
+    // Auto-stop after 30 seconds and update high score
+    setTimeout(async () => {
+      setGameState(prev => {
+        const finalScore = prev.score
+        
+        // Update high score in Firebase
+        const currentStats = userData?.gameStats || {}
+        if (finalScore > (currentStats.runnerHighScore || 0)) {
+          updateGameStats('runner', {
+            runnerHighScore: finalScore
+          }).catch(console.error)
+        }
+        
+        // Track activity
+        trackActivity('game_runner_completed', {
+          score: finalScore,
+          duration: 30,
+          timestamp: new Date().toISOString()
+        })
+        
+        return { ...prev, isRunning: false }
+      })
     }, 30000)
   }
 
@@ -225,6 +273,17 @@ const Games = ({ user }) => {
         }
         
         const reward = toRemove.length * 5
+        
+        // Update balance in Firebase
+        updateBalance(reward, 'earn', 'game_puzzle').catch(console.error)
+        
+        // Track activity
+        trackActivity('game_puzzle_match', {
+          tilesMatched: toRemove.length,
+          reward: reward,
+          timestamp: new Date().toISOString()
+        })
+        
         setEarnedCoins(reward)
         setShowReward(true)
         setTimeout(() => setShowReward(false), 1500)
@@ -240,6 +299,13 @@ const Games = ({ user }) => {
   }
 
   const closeGame = () => {
+    // Track game exit
+    trackActivity('game_exited', {
+      gameType: activeGame?.type,
+      gameName: activeGame?.name,
+      timestamp: new Date().toISOString()
+    })
+    
     if (typeof Show_9443909 !== 'undefined') {
       Show_9443909('pop').then(() => {
         // user watch ad till the end or close it in interstitial format

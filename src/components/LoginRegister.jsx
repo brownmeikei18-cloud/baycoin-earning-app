@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Eye, EyeOff, Mail, Lock, User, Coins } from 'lucide-react'
+import { Eye, EyeOff, Mail, Lock, User, Coins, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useAuth } from '../contexts/AuthContext'
 
 const LoginRegister = ({ onLogin }) => {
   const [isLogin, setIsLogin] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -13,21 +16,63 @@ const LoginRegister = ({ onLogin }) => {
     confirmPassword: ''
   })
 
-  const handleSubmit = (e) => {
+  const { signup, signin } = useAuth()
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    
-    // Simulate authentication
-    const userData = {
-      id: Date.now(),
-      username: formData.username || formData.email.split('@')[0],
-      email: formData.email,
-      balance: 0,
-      totalEarned: 0,
-      referrals: 0,
-      joinDate: new Date().toISOString()
+    setError('')
+    setLoading(true)
+
+    // Validation
+    if (!isLogin && formData.password !== formData.confirmPassword) {
+      setError('Passwords do not match')
+      setLoading(false)
+      return
+    }
+
+    if (formData.password.length < 6) {
+      setError('Password must be at least 6 characters')
+      setLoading(false)
+      return
+    }
+
+    try {
+      if (isLogin) {
+        await signin(formData.email, formData.password)
+      } else {
+        if (!formData.username.trim()) {
+          setError('Username is required')
+          setLoading(false)
+          return
+        }
+        await signup(formData.email, formData.password, formData.username)
+      }
+      // onLogin will be called automatically by the auth context
+    } catch (error) {
+      console.error('Authentication error:', error)
+      setError(getErrorMessage(error.code))
     }
     
-    onLogin(userData)
+    setLoading(false)
+  }
+
+  const getErrorMessage = (errorCode) => {
+    switch (errorCode) {
+      case 'auth/user-not-found':
+        return 'No account found with this email'
+      case 'auth/wrong-password':
+        return 'Incorrect password'
+      case 'auth/email-already-in-use':
+        return 'An account with this email already exists'
+      case 'auth/weak-password':
+        return 'Password is too weak'
+      case 'auth/invalid-email':
+        return 'Invalid email address'
+      case 'auth/too-many-requests':
+        return 'Too many failed attempts. Please try again later'
+      default:
+        return 'An error occurred. Please try again'
+    }
   }
 
   const handleInputChange = (e) => {
@@ -117,6 +162,18 @@ const LoginRegister = ({ onLogin }) => {
               </button>
             </div>
 
+            {/* Error message */}
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bg-red-500/20 border border-red-500/50 rounded-xl p-3 flex items-center"
+              >
+                <AlertCircle className="text-red-400 mr-2" size={16} />
+                <span className="text-red-400 text-sm">{error}</span>
+              </motion.div>
+            )}
+
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
               {!isLogin && (
@@ -199,12 +256,20 @@ const LoginRegister = ({ onLogin }) => {
               >
                 <Button
                   type="submit"
-                  className="w-full py-3 bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600 text-white font-semibold rounded-xl border border-cyan-500/50 shadow-lg transition-all duration-300"
+                  disabled={loading}
+                  className="w-full py-3 bg-gradient-to-r from-cyan-500 to-purple-500 hover:from-cyan-600 hover:to-purple-600 text-white font-semibold rounded-xl border border-cyan-500/50 shadow-lg transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
                   style={{
                     boxShadow: '0 0 20px rgba(6, 182, 212, 0.3)'
                   }}
                 >
-                  {isLogin ? 'Login' : 'Create Account'}
+                  {loading ? (
+                    <div className="flex items-center justify-center">
+                      <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
+                      {isLogin ? 'Signing in...' : 'Creating account...'}
+                    </div>
+                  ) : (
+                    isLogin ? 'Login' : 'Create Account'
+                  )}
                 </Button>
               </motion.div>
             </form>
